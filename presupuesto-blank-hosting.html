@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plan 2027">
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%230A4B94'/%3E%3Cpolyline points='26,82 48,60 66,72 94,34' fill='none' stroke='%23F2B632' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='94' cy='34' r='6.5' fill='%23F2B632'/%3E%3C/svg%3E">
+<title>Plan 2027</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg:#F1F3F6;
+    --surface:#FFFFFF;
+    --surface-2:#E9EDF3;
+    --ink:#0F2438;
+    --ink-soft:#5C6B7A;
+    --divider:#D8DEE6;
+    --blue:#0A4B94;
+    --blue-deep:#082F5E;
+    --gastos:#E2574B;
+    --ingresos:#2E9E5B;
+    --ahorro:#E8AE2C;
+    --danger:#9C3B3B;
+    --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',sans-serif; overscroll-behavior-y:none;}
+  body{padding-bottom:92px; min-height:100vh;}
+
+  .topbar{position:sticky; top:0; z-index:20; background:var(--bg);
+    padding:calc(env(safe-area-inset-top) + 14px) 20px 10px;
+    border-bottom:1px solid var(--divider);}
+  .topbar h1{font-family:'Fraunces',serif; font-weight:600; font-size:22px; margin:0 0 2px; color:var(--blue-deep);}
+  .topbar .sub{font-size:12px; color:var(--ink-soft); letter-spacing:.02em;}
+  .save-pill{position:absolute; right:20px; top:calc(env(safe-area-inset-top) + 16px);
+    font-size:11px; font-family:'IBM Plex Mono',monospace; color:var(--blue-deep);
+    background:#E2ECF7; padding:4px 10px; border-radius:20px; opacity:0; transition:opacity .3s;}
+  .save-pill.show{opacity:1;}
+
+  main{padding:16px 16px 8px; max-width:560px; margin:0 auto;}
+  .tabpanel{display:none;}
+  .tabpanel.active{display:block; animation:fadein .25s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+
+  .section-title{font-family:'Fraunces',serif; font-size:19px; font-weight:600; color:var(--blue-deep);
+    margin:2px 0 12px;}
+
+  /* ---- Receipt-style cards ---- */
+  .receipt{background:var(--surface); border-radius:var(--radius); padding:18px 18px 16px;
+    margin-bottom:14px; position:relative; box-shadow:0 1px 0 var(--divider), 0 8px 20px -14px rgba(10,75,148,.25);}
+  .receipt::before{content:""; position:absolute; top:-1px; left:14px; right:14px; height:10px;
+    background-image:radial-gradient(circle at 6px 0, transparent 5px, var(--bg) 5.5px);
+    background-size:14px 10px; background-repeat:repeat-x;}
+  .receipt h2{font-family:'Fraunces',serif; font-size:15px; font-weight:600; margin:6px 0 12px;
+    display:flex; align-items:center; justify-content:space-between; color:var(--ink);}
+  .tag{font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;}
+
+  .row{display:flex; align-items:center; justify-content:space-between; padding:9px 0;
+    border-bottom:1px dashed var(--divider);}
+  .row:last-child{border-bottom:none;}
+  .row .label{font-size:13.5px; color:var(--ink);}
+  .row .sub{font-size:11px; color:var(--ink-soft); display:block; margin-top:1px;}
+  .amt{font-family:'IBM Plex Mono',monospace; font-size:14px; font-weight:600; white-space:nowrap;}
+  .amt.gastos{color:var(--gastos);}
+  .amt.ingresos{color:var(--ingresos);}
+  .amt.ahorro{color:var(--ahorro);}
+  .amt.blue{color:var(--blue);}
+
+  input[type=number], input[type=text], select{
+    font-family:'IBM Plex Mono',monospace; font-size:14px; border:1px solid var(--divider);
+    background:var(--surface-2); border-radius:9px; padding:7px 9px; color:var(--ink);
+    width:100%; -webkit-appearance:none;}
+  select{font-family:'Inter',sans-serif; font-size:12.5px;}
+  input:focus, select:focus{outline:2px solid var(--blue); outline-offset:1px;}
+  .field{display:flex; flex-direction:column; gap:4px; flex:1;}
+  .field label{font-size:10.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.06em;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .grid3{display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:8px;}
+  .grid3b{display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:8px;}
+
+  .hero{background:linear-gradient(155deg, var(--blue) 0%, var(--blue-deep) 100%); color:#F1F3F6;
+    border-radius:var(--radius); padding:20px; margin-bottom:16px;}
+  .hero .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--ahorro); margin-bottom:6px;}
+  .hero .big{font-family:'Fraunces',serif; font-size:34px; font-weight:600; line-height:1;}
+  .hero .big small{font-size:15px; font-weight:400; opacity:.7;}
+  .hero .meta{font-size:12px; opacity:.75; margin-top:6px;}
+
+  .bar-track{height:8px; border-radius:6px; background:rgba(0,0,0,.08); overflow:hidden; margin-top:10px;}
+  .bar-track.dark{background:rgba(255,255,255,.18);}
+  .bar-fill{height:100%; background:var(--ahorro); border-radius:6px; transition:width .4s ease;}
+
+  .statgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px;}
+  .milestones{display:flex; gap:8px; margin-top:14px; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  .milestones::-webkit-scrollbar{display:none;}
+  .milestone{flex:0 0 auto; background:rgba(255,255,255,.1); border-radius:10px; padding:6px 11px;
+    font-size:10px; font-family:'IBM Plex Mono',monospace; color:rgba(255,255,255,.8); text-align:center; line-height:1.5;}
+  .milestone .mname{display:block; font-family:'Inter',sans-serif; font-size:9px; opacity:.75; text-transform:uppercase; letter-spacing:.04em;}
+  .milestone.done{background:var(--ahorro); color:var(--blue-deep); font-weight:700;}
+  .stat{background:var(--surface); border-radius:14px; padding:12px 14px;}
+  .stat .n{font-family:'IBM Plex Mono',monospace; font-size:17px; font-weight:600;}
+  .stat .l{font-size:10.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.05em; margin-top:2px;}
+
+  .add-btn{width:100%; padding:11px; border-radius:12px; border:1px dashed var(--divider);
+    background:transparent; color:var(--blue-deep); font-family:'Inter',sans-serif; font-size:13px;
+    font-weight:600; margin-top:6px;}
+  .del-btn{background:none; border:none; color:var(--danger); font-size:11px; font-family:'Inter';
+    font-weight:600; padding:4px 6px;}
+
+  .month-select{display:flex; gap:6px; overflow-x:auto; padding:2px 0 12px; -webkit-overflow-scrolling:touch;}
+  .month-select::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto; padding:7px 13px; border-radius:20px; background:var(--surface-2);
+    font-size:12px; font-weight:600; color:var(--ink-soft); border:1px solid transparent;}
+  .chip.active{background:var(--blue); color:#fff;}
+
+  .banner{background:#FBEFD2; border-left:3px solid var(--ahorro); border-radius:10px; padding:12px 14px;
+    font-size:12px; color:#6B5217; margin-bottom:14px; line-height:1.5;}
+  .banner b{display:block; font-size:12.5px; margin-bottom:2px;}
+  .close-banner{float:right; background:none; border:none; font-size:14px; color:#6B5217;}
+
+  nav.tabbar{position:fixed; bottom:0; left:0; right:0; z-index:30;
+    background:rgba(241,243,246,.92); backdrop-filter:blur(14px);
+    border-top:1px solid var(--divider); display:flex;
+    padding:8px 4px calc(env(safe-area-inset-bottom) + 8px);}
+  nav.tabbar button{flex:1; background:none; border:none; display:flex; flex-direction:column;
+    align-items:center; gap:2px; color:var(--ink-soft); font-family:'Inter'; font-size:8.8px; font-weight:600;
+    padding:4px 0; line-height:1.1;}
+  nav.tabbar button svg{width:19px; height:19px;}
+  nav.tabbar button.active{color:var(--blue);}
+
+  .empty{text-align:center; padding:30px 10px; color:var(--ink-soft); font-size:13px;}
+
+  .year-select{display:flex; gap:6px; margin-top:10px;}
+  .year-chip{flex:0 0 auto; padding:6px 14px; border-radius:20px; background:var(--surface-2);
+    font-size:12px; font-weight:700; color:var(--ink-soft); border:1px solid var(--divider); font-family:'IBM Plex Mono',monospace;}
+  .year-chip.active{background:var(--blue); color:#fff; border-color:var(--blue);}
+  .year-chip.future{opacity:.85;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Plan 2027</h1>
+  <div class="sub">Presupuesto y ahorro · gestión mensual</div>
+  <div class="save-pill" id="savePill">Guardado ✓</div>
+  <div class="sub" style="opacity:.5; font-size:9.5px; margin-top:2px;">build 11/07 16:56</div>
+  <div class="year-select" id="yearSelect"></div>
+</div>
+
+<main>
+
+  <!-- RESUMEN -->
+  <section class="tabpanel active" id="tab-resumen">
+    <div class="hero">
+      <div class="eyebrow">Objetivo · Diciembre 2027</div>
+      <div class="big" id="heroAhorro">0 €</div>
+      <div class="meta" id="heroMeta">de 25.000 € objetivo</div>
+      <div class="bar-track dark"><div class="bar-fill" id="heroBar" style="width:0%"></div></div>
+      <div class="milestones" id="milestonesRow"></div>
+    </div>
+    <div class="statgrid">
+      <div class="stat"><div class="n amt ingresos" id="statIngresoMedio">—</div><div class="l" id="statIngresoMedioLabel">Ingreso medio / mes real</div></div>
+      <div class="stat"><div class="n amt gastos" id="statEsenciales">—</div><div class="l">Gastos esenciales / mes</div></div>
+      <div class="stat"><div class="n amt ahorro" id="statAhorroActual">—</div><div class="l">Ahorro actual (hoy)</div></div>
+      <div class="stat"><div class="n amt gastos" id="statEstimGasto">—</div><div class="l" id="statEstimGastoLabel">Estimación gasto próx. mes</div></div>
+    </div>
+
+    <div class="receipt">
+      <h2>Proyección <span class="tag">A tu ritmo actual</span></h2>
+      <div id="proyeccionBox"></div>
+    </div>
+
+    <div class="receipt">
+      <h2>Estimación de gasto <span class="tag" id="estimTag">próximo mes</span></h2>
+      <div id="estimBreakdown"></div>
+    </div>
+
+    <div class="receipt">
+      <h2>Ingresos vs gastos <span class="tag">Por mes</span></h2>
+      <div style="height:210px; position:relative;">
+        <canvas id="flowChart"></canvas>
+        <div id="chartFallback" class="empty" style="display:none;">No se ha podido cargar la gráfica (sin conexión al CDN). Los datos siguen intactos, prueba a recargar con conexión a internet.</div>
+      </div>
+      <p class="sub" style="margin:10px 0 0; text-align:center;">• mes actual &nbsp;&nbsp; · mes anterior &nbsp;&nbsp; ┄ estimación</p>
+      <p class="sub" style="margin:2px 0 8px; text-align:center;">Toca un punto para ver el detalle del mes</p>
+      <div id="chartClickDetail" style="display:none; border-top:1px solid var(--divider); margin-top:8px; padding-top:8px;"></div>
+    </div>
+
+    <div class="receipt" style="margin-top:14px">
+      <h2>Últimos meses <span class="tag">Ingreso neto</span></h2>
+      <div id="resumenLista"></div>
+    </div>
+  </section>
+
+  <!-- INGRESOS -->
+  <section class="tabpanel" id="tab-ingresos">
+    <div class="receipt">
+      <h2>Ingresos mensuales <span class="tag" id="ingresosYearTag">Editable</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Tu nómina. Este es el dato que se usa para "Ingreso medio real".</p>
+      <div id="ingresosLista"></div>
+    </div>
+
+    <div class="receipt">
+      <h2>Cargar nómina <span class="tag">PDF</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Sube el recibo de nómina en PDF: rellena sólo el líquido a percibir.</p>
+      <input type="file" id="nominaInput" accept=".pdf" style="width:100%; font-size:12px;">
+      <div id="nominaStatus" class="sub" style="margin-top:8px;"></div>
+      <div id="nominaCard" style="display:none; margin-top:10px;">
+        <div class="grid2" style="margin-bottom:10px;">
+          <div class="field"><label>Mes</label>
+            <select id="nominaMes">
+              <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
+              <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
+              <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
+              <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+            </select>
+          </div>
+          <div class="field"><label>Importe neto</label><input type="number" id="nominaImporte" step="0.01" placeholder="0.00"></div>
+        </div>
+        <button class="add-btn" id="btnAplicarNomina">Aplicar a ese mes</button>
+      </div>
+    </div>
+
+    <div class="receipt">
+      <h2>Ingresos extra <span class="tag">Bizum, reembolsos…</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Detectados solos al importar un CSV. Se suman a tu capacidad de ahorro, pero nunca sustituyen la nómina de arriba.</p>
+      <div id="ingresosExtraLista"></div>
+    </div>
+  </section>
+
+  <!-- GASTOS -->
+  <section class="tabpanel" id="tab-gastos">
+    <div class="month-select" id="gastosMonthSelect"></div>
+
+    <div class="hero" style="padding:16px 18px;">
+      <div class="eyebrow">Total gastos · <span id="gastosMesLabel">—</span></div>
+      <div class="big" id="totalGastosMes" style="font-size:26px;">0 €</div>
+      <div class="meta" id="totalGastosMesMeta">fijos + puntuales de este mes</div>
+    </div>
+
+    <div class="receipt">
+      <h2>Gastos fijos <span class="tag" id="gastosTotal">— / mes</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Son los mismos todos los meses, no dependen del filtro de arriba.</p>
+      <div id="gastosLista"></div>
+      <button class="add-btn" onclick="addGasto()">+ Añadir gasto</button>
+    </div>
+    <div class="receipt">
+      <h2>Gastos variables <span class="tag" id="puntualesTag">este mes</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Cambian cada mes: restaurantes/ocio, vacaciones, cumpleaños, Compensa…</p>
+      <div id="puntualesLista"></div>
+      <button class="add-btn" onclick="addPuntual()">+ Añadir gasto variable</button>
+    </div>
+  </section>
+
+  <!-- PLAN 2027 -->
+  <section class="tabpanel" id="tab-presupuesto">
+    <div class="section-title">Plan 2027</div>
+    <div class="receipt">
+      <h2>Tus palancas <span class="tag">Editable</span></h2>
+      <div class="grid2" style="margin-bottom:10px">
+        <div class="field"><label>Vida base / mes</label><input type="number" id="pVidaBase" step="10"></div>
+        <div class="field"><label>Ahorro mínimo</label><input type="number" id="pAhorroMin" step="10"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Libre sin culpa</label><input type="number" id="pLibreBase" step="10"></div>
+        <div class="field"><label>% excedente → ahorro</label><input type="number" id="pPctAhorro" step="5"></div>
+      </div>
+    </div>
+    <div class="receipt">
+      <h2>Objetivo de ahorro <span class="tag">% de tu nómina</span></h2>
+      <div class="row">
+        <span class="label">Meta mensual<span class="sub">% de la nómina que quieres ahorrar cada mes</span></span>
+        <input type="number" id="pPctObjetivoNomina" step="5" style="max-width:100px">
+      </div>
+      <div id="objetivoNominaResumen" style="margin-top:10px;"></div>
+    </div>
+    <div class="month-select" id="monthSelect"></div>
+    <div class="receipt" id="presupuestoDetalle"></div>
+  </section>
+
+  <!-- IMPORTAR -->
+  <section class="tabpanel" id="tab-importar">
+    <div class="receipt">
+      <h2>Importar movimientos <span class="tag" id="importYearTag">CSV</span></h2>
+      <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 12px;">
+        Exporta tus movimientos desde la app o web de <b>La Caixa</b> (CaixaBankNow → Movimientos → Exportar) o <b>Revolut</b> (Cuenta → Extracto → Exportar CSV) y súbelos aquí. Los <b>gastos e ingresos se añaden solos</b>, mes a mes. Los ingresos del CSV van a una categoría aparte ("Ingresos extra") y <b>nunca sustituyen tu nómina</b> — se suman a ella para reflejar bien lo que de verdad puedes ahorrar (por ejemplo, un Bizum que te devuelve un gasto compartido). Todo se procesa en tu teléfono, no se envía a ningún servidor.
+      </p>
+      <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 12px;">
+        ⚠️ Se importa en el año seleccionado arriba (<b id="importYearName">2026</b>). Cambia de año antes de subir el archivo si hace falta.
+      </p>
+      <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 12px;">
+        ⚠️ Los ingresos ahora se aplican solos, así que revisa el resumen por mes: si ves un importe alto de <b>reembolso de dietas/parking de Cofares</b> (suele llegar a mitad de mes) no es ingreso disponible real. Usa "Quitar ingreso auto" en ese mes si quieres excluirlo, o edítalo directamente en la pestaña Ingresos.
+      </p>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Banco</label>
+        <select id="bankSelect">
+          <option value="La Caixa">La Caixa</option>
+          <option value="Revolut">Revolut</option>
+          <option value="Otro">Otro banco</option>
+        </select>
+      </div>
+      <input type="file" id="csvInput" accept=".csv" style="width:100%; font-size:12px;">
+      <div id="importStatus" class="sub" style="margin-top:8px;"></div>
+      <button class="add-btn" id="btnVaciarBanco" style="color:var(--danger);">Vaciar todo lo importado de este banco (este año)</button>
+    </div>
+
+    <div class="receipt" id="mappingCard" style="display:none;">
+      <h2>Columnas detectadas <span class="tag">Ajustar si hace falta</span></h2>
+      <div class="grid3b">
+        <div class="field"><label>Fecha</label><select id="mapFecha"></select></div>
+        <div class="field"><label>Concepto</label><select id="mapConcepto"></select></div>
+        <div class="field"><label>Importe</label><select id="mapImporte"></select></div>
+      </div>
+      <p class="sub" style="margin-top:10px;">Vista previa (primeras filas):</p>
+      <div id="previewTable"></div>
+    </div>
+
+    <div class="receipt" id="summaryCard" style="display:none;">
+      <h2>Resumen por mes <span class="tag" id="summaryBankTag">Gastos añadidos solos</span></h2>
+      <div id="importSummary"></div>
+    </div>
+
+    <div class="receipt" id="savingsCard" style="display:none;">
+      <h2>Cuenta de ahorro detectada <span class="tag">Traspasos internos, no gasto</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Los depósitos/retiradas de esta cuenta son traspasos con tu otra cuenta, no gasto ni ingreso real — por eso no se han añadido solos como en una cuenta corriente.</p>
+      <div class="row">
+        <span class="label">Saldo detectado<span class="sub" id="savingsBalanceMeta">—</span></span>
+        <span class="amt ahorro" id="savingsBalance" style="font-size:18px;">—</span>
+      </div>
+      <p class="sub" id="savingsInteres" style="margin-top:6px;"></p>
+      <button class="add-btn" id="btnUsarAhorro">Usar como ahorro actual</button>
+    </div>
+  </section>
+
+  <!-- FONDO -->
+  <section class="tabpanel" id="tab-fondo">
+    <div class="hero">
+      <div class="eyebrow">Fondo de emergencia</div>
+      <div class="big" id="fondoBig">0 €</div>
+      <div class="meta" id="fondoMeta" style="display:flex; align-items:center; gap:8px;">
+        <span>de 7.500 € objetivo</span>
+        <button id="btnEditarFondoGoal" style="background:rgba(255,255,255,.15); border:none; color:#fff; border-radius:8px; padding:2px 8px; font-size:11px; font-family:'Inter'; cursor:pointer;">Editar</button>
+      </div>
+      <div id="fondoGoalEditRow" style="display:none; margin-top:8px;">
+        <input type="number" id="fondoGoalInput" step="100" style="max-width:130px;">
+        <button id="btnGuardarFondoGoal" class="add-btn" style="display:inline-block; width:auto; margin:0 0 0 8px; padding:8px 14px;">Guardar</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+        <div class="bar-track dark" style="flex:1; margin-top:0;"><div class="bar-fill" id="fondoBar" style="width:0%"></div></div>
+        <span id="fondoPct" style="font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:700; color:var(--ahorro); min-width:40px; text-align:right;">0%</span>
+      </div>
+    </div>
+    <div class="receipt">
+      <h2>Ahorro actual <span class="tag">Editable</span></h2>
+      <div class="row">
+        <span class="label">A día de hoy<span class="sub">este es el número que cuenta para el objetivo</span></span>
+        <input type="number" id="ahorroActualInput" step="10" style="max-width:130px">
+      </div>
+    </div>
+    <div class="receipt">
+      <h2>Objetivo de ahorro <span class="tag">Pantalla principal</span></h2>
+      <div class="row">
+        <span class="label">Meta a diciembre 2027<span class="sub">cambia el objetivo del Resumen y los hitos</span></span>
+        <input type="number" id="goalAmountInput" step="500" style="max-width:130px">
+      </div>
+    </div>
+    <div class="receipt">
+      <h2>Aportación por mes <span class="tag">Solo meses con datos</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Lo que aportaría cada mes según tu Plan 2027, solo donde hay ingreso real registrado — no se inventan meses futuros.</p>
+      <div id="fondoLista"></div>
+    </div>
+
+    <div class="receipt">
+      <h2>Copia de seguridad <span class="tag">Por si algo falla</span></h2>
+      <p class="sub" style="margin:-4px 0 10px;">Todo tu presupuesto en un bloque de texto. Cópialo y guárdalo (notas, email…) de vez en cuando — así nunca dependes solo del guardado automático.</p>
+      <textarea id="backupText" readonly rows="4" style="width:100%; font-family:'IBM Plex Mono',monospace; font-size:10px; background:var(--surface-2); border:1px solid var(--divider); border-radius:9px; padding:8px;"></textarea>
+      <button class="add-btn" id="btnSeleccionarBackup">Seleccionar todo el texto</button>
+      <p class="sub" style="margin:14px 0 6px;">Para restaurar, pega aquí una copia guardada antes:</p>
+      <textarea id="restoreText" rows="3" placeholder="Pega aquí el JSON de una copia de seguridad…" style="width:100%; font-family:'IBM Plex Mono',monospace; font-size:10px; border:1px solid var(--divider); border-radius:9px; padding:8px;"></textarea>
+      <button class="add-btn" id="btnRestaurar" style="color:var(--danger);">Restaurar desde este texto</button>
+      <div id="restoreStatus" class="sub" style="margin-top:6px;"></div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button data-tab="resumen" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+    Resumen
+  </button>
+  <button data-tab="ingresos">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M17 7l-5-4-5 4"/></svg>
+    Ingresos
+  </button>
+  <button data-tab="gastos">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>
+    Gastos
+  </button>
+  <button data-tab="presupuesto">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M12 19V5M20 19v-7"/></svg>
+    Plan 2027
+  </button>
+  <button data-tab="importar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+    Importar
+  </button>
+  <button data-tab="fondo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+    Fondo
+  </button>
+</nav>
+
+<script>
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const FREQS = ["Mensual","Anual","Cada 3 semanas"];
+const fmt = n => (isFinite(n)?n:0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2}) + " €";
+const fmt0 = n => Math.round(isFinite(n)?n:0).toLocaleString('es-ES') + " €";
+
+const DEFAULT_STATE = {
+  ingresos: MESES.map(m => ({mes:m, valor: 0})),
+  gastos: [],
+  puntuales: [
+    {c:"Restaurantes/Ocio", mes:new Date().getMonth(), v:0},
+    {c:"Vacaciones", mes:7, v:0},
+    {c:"Cumpleaños", mes:9, v:0},
+  ],
+  ingresosExtra: [],
+  params: {vidaBase:1900, ahorroMin:250, libreBase:450, pctAhorro:50, goalAmount:25000, pctObjetivoNomina:20, fondoGoal:7500},
+  ahorroActual: 0,
+};
+
+let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+let selectedMonth = new Date().getMonth(); // 0-11
+
+// ---------- Años: 2026 vive en state.ingresos (compatibilidad); 2027/2028 se crean bajo demanda ----------
+const YEARS = [2026, 2027, 2028];
+let currentYear = 2026;
+function ingresosArrFor(year){
+  if(year===2026) return state.ingresos;
+  const key = 'ingresos'+year;
+  if(!state[key]) state[key] = MESES.map(m => ({mes:m, valor:0}));
+  return state[key];
+}
+function ingresosArr(){ return ingresosArrFor(currentYear); }
+function puntualesDelAnio(year){
+  return state.puntuales.filter(p => (p.anio||2026) === year);
+}
+function renderYearSelect(){
+  const wrap = document.getElementById('yearSelect');
+  if(!wrap) return;
+  wrap.innerHTML = YEARS.map(y => {
+    const cls = 'year-chip' + (y===currentYear?' active':'') + (y>2026?' future':'');
+    return `<button class="${cls}" data-year="${y}">${y}${y>2026?' →':''}</button>`;
+  }).join('');
+  wrap.querySelectorAll('.year-chip').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      currentYear = parseInt(btn.dataset.year);
+      selectedGastosMonth = new Date().getMonth();
+      selectedMonth = new Date().getMonth();
+      renderAll();
+    });
+  });
+  const importYearName = document.getElementById('importYearName');
+  if(importYearName) importYearName.textContent = currentYear;
+}
+
+function monthlyEquiv(g){
+  if(g.f === "Anual") return g.v/12;
+  if(g.f === "Cada 3 semanas") return g.v*(30/21);
+  return g.v;
+}
+// Un gasto fijo puede "derivarse" a variable para un mes concreto (ej. un mes no pagas el gimnasio
+// como fijo, lo pasas a variable con su propio importe ese mes). state.gastosDerivados guarda qué
+// conceptos están excluidos del cálculo de fijos en qué mes/año.
+function gastoDerivadoEsteMes(concepto, mes, anio){
+  if(!state.gastosDerivados) state.gastosDerivados = [];
+  return state.gastosDerivados.some(d => d.c===concepto && d.mes===mes && (d.anio||2026)===anio);
+}
+function essentialsTotal(){ return state.gastos.reduce((s,g)=>s+monthlyEquiv(g),0); }
+function essentialsTotalForMonth(mes, anio){
+  const y = anio!==undefined ? anio : currentYear;
+  return state.gastos.reduce((s,g)=> gastoDerivadoEsteMes(g.c, mes, y) ? s : s+monthlyEquiv(g), 0);
+}
+function puntualesTotal(){ return state.puntuales.reduce((s,p)=>s+p.v,0); }
+function puntualesUpTo(idx){ return state.puntuales.filter(p=>p.mes<=idx).reduce((s,p)=>s+p.v,0); }
+
+// Ingresos extra detectados en el CSV (Bizum recibido, transferencias a favor…) — aparte de la nómina,
+// nunca la sustituyen. Se suman como capacidad de ahorro real, pero "Ingreso medio real" sigue mostrando solo nómina.
+function ingresosExtraForMonth(idx, year){
+  if(!state.ingresosExtra) state.ingresosExtra = [];
+  const y = year!==undefined ? year : currentYear;
+  return state.ingresosExtra.filter(p=>p.mes===idx && (p.anio||2026)===y).reduce((s,p)=>s+p.v,0);
+}
+
+function presupuestoForMonth(idx){
+  const ingresoNomina = ingresosArr()[idx].valor;
+  const extra = ingresosExtraForMonth(idx);
+  const ingreso = ingresoNomina + extra;
+  const {vidaBase, ahorroMin, libreBase, pctAhorro} = state.params;
+  const pct = pctAhorro/100;
+  const excedente = Math.max(0, ingreso - vidaBase - ahorroMin - libreBase);
+  const ahorroExtra = excedente*pct;
+  const libreExtra = excedente*(1-pct);
+  const ahorroTotal = ahorroMin + ahorroExtra;
+  return {ingreso, ingresoNomina, ingresoExtra:extra, vidaBase, ahorroMin, libreBase, excedente, ahorroExtra, libreExtra, ahorroTotal};
+}
+
+// ---------- Storage (localStorage del navegador — sin cuenta, sin Claude) ----------
+let saveTimeout;
+function persist(){
+  try{
+    localStorage.setItem('presupuesto-javi', JSON.stringify(state));
+    const pill = document.getElementById('savePill');
+    pill.classList.add('show');
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(()=>pill.classList.remove('show'), 1200);
+  }catch(e){ console.error('storage error', e); }
+}
+function load(){
+  try{
+    const raw = localStorage.getItem('presupuesto-javi');
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && parsed.ingresos && parsed.gastos && parsed.params){
+        state = parsed;
+        if(!state.puntuales) state.puntuales = JSON.parse(JSON.stringify(DEFAULT_STATE.puntuales));
+        if(!state.ingresosExtra) state.ingresosExtra = [];
+        if(typeof state.ahorroActual !== 'number') state.ahorroActual = DEFAULT_STATE.ahorroActual;
+      }
+    }
+  }catch(e){ /* no data yet, keep defaults */ }
+  renderAll();
+}
+
+// ---------- Objetivo editable: por defecto 25.000 € para Diciembre 2027 ----------
+function GOAL_AMOUNT_VAL(){ return state.params.goalAmount || 25000; }
+const GOAL_DATE = new Date(2027, 11, 31);
+const MILESTONES = [
+  {label:'Dic 2026', date:new Date(2026,11,31)},
+  {label:'Mar 2027', date:new Date(2027,2,31)},
+  {label:'Jun 2027', date:new Date(2027,5,30)},
+  {label:'Oct 2027', date:new Date(2027,9,31)},
+  {label:'Dic 2027', date:GOAL_DATE},
+];
+function monthsBetween(d1,d2){
+  return (d2.getFullYear()-d1.getFullYear())*12 + (d2.getMonth()-d1.getMonth()) + (d2.getDate()-d1.getDate())/30.44;
+}
+function renderMilestones(current){
+  const today = new Date();
+  const totalM = monthsBetween(today, GOAL_DATE);
+  const wrap = document.getElementById('milestonesRow');
+  wrap.innerHTML = MILESTONES.map(ms=>{
+    const mM = monthsBetween(today, ms.date);
+    const frac = totalM>0 ? Math.min(1,Math.max(0,mM/totalM)) : 1;
+    const target = GOAL_AMOUNT_VAL()*frac;
+    const done = current >= target - 1;
+    return `<div class="milestone ${done?'done':''}"><span class="mname">${ms.label}</span>${fmt0(target)}</div>`;
+  }).join('');
+}
+
+function puntualesForMonth(idx, year){
+  const y = year!==undefined ? year : currentYear;
+  return state.puntuales.filter(p=>p.mes===idx && (p.anio||2026)===y).reduce((s,p)=>s+p.v,0);
+}
+function nextMonthIndex(){ return (new Date().getMonth()+1)%12; }
+
+// Media histórica real (todos los años/meses con ingreso>0) — base de las estimaciones futuras
+function promedioIngresoHistorico(){
+  let vals = [];
+  YEARS.forEach(y=>{ ingresosArrFor(y).forEach(it=>{ if(it.valor>0) vals.push(it.valor); }); });
+  return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+}
+function presupuestoEstimado(ingresoEstimado){
+  const {vidaBase, ahorroMin, libreBase, pctAhorro} = state.params;
+  const pct = pctAhorro/100;
+  const excedente = Math.max(0, ingresoEstimado - vidaBase - ahorroMin - libreBase);
+  const ahorroExtra = excedente*pct;
+  const ahorroTotal = ahorroMin + ahorroExtra;
+  return {ahorroTotal};
+}
+
+function estimacionGastoProximo(){
+  const idx = nextMonthIndex();
+  const ess = essentialsTotalForMonth(idx, currentYear);
+  const libreBase = state.params.libreBase;
+  let sumLibreExtra=0, cnt=0;
+  ingresosArr().forEach((it,i)=>{ if(it.valor>0){ sumLibreExtra += presupuestoForMonth(i).libreExtra; cnt++; } });
+  const avgLibreExtra = cnt ? sumLibreExtra/cnt : 0;
+  const puntualNext = puntualesForMonth(idx);
+  const total = ess + libreBase + avgLibreExtra + puntualNext;
+  return {idx, ess, libreBase, avgLibreExtra, puntualNext, total};
+}
+
+let flowChartInstance = null;
+function renderFlowChart(){
+  const canvas = document.getElementById('flowChart');
+  if(!canvas){ return; }
+  if(typeof Chart === 'undefined'){
+    document.getElementById('chartFallback').style.display = 'block';
+    canvas.style.display = 'none';
+    return;
+  }
+  document.getElementById('chartFallback').style.display = 'none';
+  canvas.style.display = 'block';
+
+  const today = new Date();
+  const curM = (currentYear===today.getFullYear()) ? today.getMonth() : -1;
+  const prevM = curM>=0 ? (curM+11)%12 : -1;
+
+  const ingArr = ingresosArr();
+  // Ingresos/gastos reales: null en meses sin dato para no dibujar una caída falsa a 0
+  const ingresosData = ingArr.map((it,i) => it.valor>0 ? it.valor + ingresosExtraForMonth(i) : null);
+  const gastosData = MESES.map((_,i)=> ingArr[i].valor>0 ? essentialsTotalForMonth(i, currentYear) + puntualesForMonth(i) : null);
+  const ahorroData = MESES.map((_,i)=> ingArr[i].valor>0 ? Math.max(0, presupuestoForMonth(i).ahorroTotal - puntualesForMonth(i)) : null);
+
+  // Estimación para meses siguientes sin datos, basada en tu media histórica real
+  const avgIngresoHist = promedioIngresoHistorico();
+  const estAhorro = presupuestoEstimado(avgIngresoHist).ahorroTotal;
+  const ingresosEst = ingArr.map(i => i.valor>0 ? null : avgIngresoHist);
+  const gastosEst = MESES.map((_,i)=> ingArr[i].valor>0 ? null : essentialsTotalForMonth(i, currentYear));
+  const ahorroEst = MESES.map((_,i)=> ingArr[i].valor>0 ? null : estAhorro);
+
+  const pointRadius = MESES.map((_,i)=> (i===curM||i===prevM) ? 6 : 3);
+  const pointBorder = MESES.map((_,i)=> (i===curM||i===prevM) ? '#0A4B94' : 'transparent');
+
+  if(flowChartInstance) flowChartInstance.destroy();
+  flowChartInstance = new Chart(canvas, {
+    type:'line',
+    data:{
+      labels: MESES.map((m,i)=> m.slice(0,3) + (i===curM?' •':(i===prevM?' ·':''))),
+      datasets:[
+        {label:'Ingresos', data:ingresosData, borderColor:'#2E9E5B', backgroundColor:'#2E9E5B22',
+          tension:.3, spanGaps:false, borderWidth:2, pointRadius:pointRadius, pointBorderColor:pointBorder, pointBorderWidth:2, pointBackgroundColor:'#2E9E5B'},
+        {label:'Gastos', data:gastosData, borderColor:'#E2574B', backgroundColor:'#E2574B22',
+          tension:.3, spanGaps:false, borderWidth:2, pointRadius:pointRadius, pointBorderColor:pointBorder, pointBorderWidth:2, pointBackgroundColor:'#E2574B'},
+        {label:'Ahorro', data:ahorroData, borderColor:'#E8AE2C', backgroundColor:'#E8AE2C22',
+          tension:.3, spanGaps:false, borderWidth:2, pointRadius:pointRadius, pointBorderColor:pointBorder, pointBorderWidth:2, pointBackgroundColor:'#E8AE2C'},
+        {label:'Ingresos (estim.)', data:ingresosEst, borderColor:'#2E9E5B', borderDash:[5,4],
+          tension:.2, spanGaps:false, borderWidth:1.5, pointRadius:2, pointBackgroundColor:'#2E9E5B'},
+        {label:'Gastos (estim.)', data:gastosEst, borderColor:'#E2574B', borderDash:[5,4],
+          tension:.2, spanGaps:false, borderWidth:1.5, pointRadius:2, pointBackgroundColor:'#E2574B'},
+        {label:'Ahorro (estim.)', data:ahorroEst, borderColor:'#E8AE2C', borderDash:[5,4],
+          tension:.2, spanGaps:false, borderWidth:1.5, pointRadius:2, pointBackgroundColor:'#E8AE2C'},
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      onClick:(evt, elements)=>{
+        if(!elements.length) return;
+        const i = elements[0].index;
+        const detail = document.getElementById('chartClickDetail');
+        if(!detail) return;
+        const ing = ingresosData[i] ?? ingresosEst[i] ?? 0;
+        const gas = gastosData[i] ?? gastosEst[i] ?? 0;
+        const aho = ahorroData[i] ?? ahorroEst[i] ?? 0;
+        const extra = ingresosExtraForMonth(i);
+        const esEstimado = ingresosData[i]===null;
+        detail.style.display = 'block';
+        detail.innerHTML = `
+          <div class="row"><span class="label" style="font-weight:700">${MESES[i]}${esEstimado?' <span class=\"tag\">estimado</span>':''}</span><span></span></div>
+          <div class="row"><span class="label">Ingresos${extra>0?`<span class="sub">nómina + ${fmt(extra)} extra</span>`:''}</span><span class="amt ingresos">${fmt(ing)}</span></div>
+          <div class="row"><span class="label">Gastos</span><span class="amt gastos">${fmt(gas)}</span></div>
+          <div class="row"><span class="label">Ahorro</span><span class="amt ahorro">${fmt(aho)}</span></div>`;
+      },
+      plugins:{ legend:{ position:'top', labels:{ font:{family:'Inter', size:10}, boxWidth:9 } } },
+      scales:{
+        y:{ beginAtZero:true, ticks:{ font:{family:'IBM Plex Mono', size:9}, callback:v=>v+'€' } },
+        x:{ ticks:{ font:{family:'Inter', size:9.5} } }
+      }
+    }
+  });
+}
+
+// ---------- Renderers ----------
+function renderResumen(){
+  renderYearSelect();
+  const ingArr = ingresosArr();
+  const nonZero = ingArr.filter(i=>i.valor>0);
+  const avgIngreso = nonZero.length ? nonZero.reduce((s,i)=>s+i.valor,0)/nonZero.length : 0;
+  const ess = essentialsTotal();
+
+  // El número grande es tu ahorro actual real, tal cual lo has introducido — nada calculado ni proyectado.
+  const ahorroReal = state.ahorroActual;
+  const pct = Math.min(100, (ahorroReal/GOAL_AMOUNT_VAL())*100);
+
+  document.getElementById('heroAhorro').textContent = fmt0(ahorroReal);
+  document.getElementById('heroMeta').textContent = `de ${fmt0(GOAL_AMOUNT_VAL())} € objetivo · ${pct.toFixed(0)}% · edítalo en la pestaña Fondo`;
+  document.getElementById('heroBar').style.width = pct+'%';
+  renderMilestones(ahorroReal);
+
+  document.getElementById('statIngresoMedio').textContent = nonZero.length ? fmt(avgIngreso) : '—';
+  const mesesConDatos = ingArr.map((it,i)=>({it,i})).filter(x=>x.it.valor>0);
+  if(mesesConDatos.length){
+    const primero = MESES[mesesConDatos[0].i].slice(0,3);
+    const ultimo = MESES[mesesConDatos[mesesConDatos.length-1].i].slice(0,3);
+    document.getElementById('statIngresoMedioLabel').textContent =
+      mesesConDatos.length>1 ? `Ingreso medio real (${primero}–${ultimo})` : `Ingreso real (${primero})`;
+  } else {
+    document.getElementById('statIngresoMedioLabel').textContent = `Ingreso medio / mes real (${currentYear})`;
+  }
+  document.getElementById('statEsenciales').textContent = fmt0(ess);
+  document.getElementById('statAhorroActual').textContent = fmt0(state.ahorroActual);
+
+  const est = estimacionGastoProximo();
+  document.getElementById('statEstimGasto').textContent = fmt0(est.total);
+  document.getElementById('statEstimGastoLabel').textContent = `Estim. gasto ${MESES[est.idx]}`;
+  document.getElementById('estimTag').textContent = MESES[est.idx];
+  document.getElementById('estimBreakdown').innerHTML = `
+    <div class="row"><span class="label">Esenciales fijos</span><span class="amt gastos">${fmt(est.ess)}</span></div>
+    <div class="row"><span class="label">Libre sin culpa (base)</span><span class="amt blue">${fmt(est.libreBase)}</span></div>
+    <div class="row"><span class="label">Libre extra estimado<span class="sub">media de meses con ingreso</span></span><span class="amt blue">${fmt(est.avgLibreExtra)}</span></div>
+    ${est.puntualNext>0 ? `<div class="row"><span class="label">Gastos puntuales previstos</span><span class="amt gastos">${fmt(est.puntualNext)}</span></div>` : ''}
+    <div class="row" style="border-top:1px solid var(--divider); margin-top:4px; padding-top:12px;">
+      <span class="label" style="font-weight:700">Total estimado</span><span class="amt gastos" style="font-size:16px">${fmt(est.total)}</span>
+    </div>`;
+
+  const proy = proyeccionObjetivo();
+  const cumpleObjetivo = proy.proyectado >= GOAL_AMOUNT_VAL();
+  document.getElementById('proyeccionBox').innerHTML = `
+    <div class="row"><span class="label">Ritmo medio real<span class="sub">de los meses con ingreso registrado</span></span><span class="amt ahorro">${fmt(proy.ritmoMensual)}/mes</span></div>
+    <div class="row"><span class="label">Meses hasta Dic 2027</span><span class="amt blue">${proy.mesesRestantes.toFixed(0)}</span></div>
+    <div class="row" style="border-top:1px solid var(--divider); margin-top:4px; padding-top:12px;">
+      <span class="label" style="font-weight:700">Llegarías a Dic 2027 con</span>
+      <span class="amt ${cumpleObjetivo?'ahorro':'gastos'}" style="font-size:18px">${fmt0(proy.proyectado)} ${cumpleObjetivo?'✓':''}</span>
+    </div>
+    ${!cumpleObjetivo ? `<p class="sub" style="margin-top:8px;">Te faltarían ${fmt(GOAL_AMOUNT_VAL()-proy.proyectado)} para tu objetivo de ${fmt0(GOAL_AMOUNT_VAL())} a ese ritmo.</p>` : ''}
+  `;
+
+  renderFlowChart();
+
+  const lista = document.getElementById('resumenLista');
+  lista.innerHTML = '';
+  ingArr.forEach((it,i)=>{
+    const row = document.createElement('div');
+    row.className='row';
+    row.innerHTML = `<span class="label">${it.mes}</span><span class="amt ${it.valor>0?'ingresos':''}">${it.valor>0?fmt(it.valor):'— sin datos'}</span>`;
+    row.style.cursor = 'pointer';
+    row.addEventListener('click', ()=>{
+      const extra = ingresosExtraForMonth(i);
+      const ing = it.valor>0 ? it.valor + extra : 0;
+      const gas = ess + puntualesForMonth(i);
+      const aho = it.valor>0 ? Math.max(0, presupuestoForMonth(i).ahorroTotal - puntualesForMonth(i)) : 0;
+      const detail = document.getElementById('chartClickDetail');
+      detail.style.display = 'block';
+      detail.innerHTML = `
+        <div class="row"><span class="label" style="font-weight:700">${it.mes} ${currentYear}</span><span></span></div>
+        <div class="row"><span class="label">Ingresos${extra>0?`<span class="sub">nómina ${fmt(it.valor)} + ${fmt(extra)} extra</span>`:''}</span><span class="amt ingresos">${fmt(ing)}</span></div>
+        <div class="row"><span class="label">Gastos</span><span class="amt gastos">${fmt(gas)}</span></div>
+        <div class="row"><span class="label">Ahorro</span><span class="amt ahorro">${fmt(aho)}</span></div>`;
+      detail.scrollIntoView && detail.scrollIntoView({behavior:'smooth', block:'center'});
+    });
+    lista.appendChild(row);
+  });
+}
+
+function renderIngresos(){
+  const wrap = document.getElementById('ingresosLista');
+  const yearTag = document.getElementById('ingresosYearTag');
+  if(yearTag) yearTag.textContent = `Año ${currentYear}`;
+  wrap.innerHTML = '';
+  ingresosArr().forEach((it,idx)=>{
+    const row = document.createElement('div');
+    row.className='row';
+    row.innerHTML = `<div class="field" style="max-width:110px"><label>${it.mes}</label></div>
+      <input type="number" step="1" value="${it.valor}" style="max-width:130px" data-idx="${idx}" class="ingresoInput">`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('.ingresoInput').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      ingresosArr()[e.target.dataset.idx].valor = parseFloat(e.target.value)||0;
+      persist(); renderAll();
+    });
+  });
+  renderIngresosExtra();
+}
+
+function renderIngresosExtra(){
+  const wrap = document.getElementById('ingresosExtraLista');
+  if(!wrap) return;
+  if(!state.ingresosExtra) state.ingresosExtra = [];
+  const entries = state.ingresosExtra
+    .map((p, idx)=>({p, idx}))
+    .filter(e=>(e.p.anio||2026)===currentYear)
+    .sort((a,b)=>a.p.mes-b.p.mes);
+  if(entries.length===0){
+    wrap.innerHTML = `<div class="empty">Sin ingresos extra detectados en ${currentYear}. Importa un CSV para que se rellene solo.</div>`;
+    return;
+  }
+  wrap.innerHTML = '';
+  entries.forEach(({p, idx})=>{
+    const row = document.createElement('div');
+    row.className='row';
+    row.innerHTML = `<span class="label">${MESES[p.mes]}<span class="sub">${p.c}</span></span>
+      <span style="display:flex; align-items:center; gap:8px;">
+        <span class="amt ingresos">+${fmt(p.v)}</span>
+        <button class="del-btn" data-idx="${idx}">Quitar</button>
+      </span>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      state.ingresosExtra.splice(parseInt(btn.dataset.idx), 1);
+      persist(); renderAll();
+    });
+  });
+}
+
+let selectedGastosMonth = new Date().getMonth();
+
+function renderGastosMonthSelect(){
+  const ms = document.getElementById('gastosMonthSelect');
+  ms.innerHTML = '';
+  MESES.forEach((m,idx)=>{
+    const chip = document.createElement('button');
+    chip.className = 'chip' + (idx===selectedGastosMonth?' active':'');
+    chip.textContent = m.slice(0,3);
+    chip.onclick = ()=>{ selectedGastosMonth = idx; renderAll(); };
+    ms.appendChild(chip);
+  });
+}
+
+function renderGastosSummary(){
+  const ess = essentialsTotalForMonth(selectedGastosMonth, currentYear);
+  const puntualMes = puntualesForMonth(selectedGastosMonth);
+  document.getElementById('gastosMesLabel').textContent = MESES[selectedGastosMonth];
+  document.getElementById('totalGastosMes').textContent = fmt0(ess + puntualMes);
+  document.getElementById('totalGastosMesMeta').textContent =
+    `${fmt(ess)} fijos + ${fmt(puntualMes)} variables`;
+  document.getElementById('puntualesTag').textContent = MESES[selectedGastosMonth];
+}
+
+function derivarGasto(idx){
+  const g = state.gastos[idx];
+  const mes = selectedGastosMonth, anio = currentYear;
+  if(!state.gastosDerivados) state.gastosDerivados = [];
+  state.gastosDerivados.push({c:g.c, mes, anio});
+  state.puntuales.push({c:g.c+' (derivado de fijo)', mes, anio, v: Math.round(monthlyEquiv(g)*100)/100});
+  persist(); renderAll();
+}
+function deshacerDerivacion(idx){
+  const g = state.gastos[idx];
+  const mes = selectedGastosMonth, anio = currentYear;
+  state.gastosDerivados = (state.gastosDerivados||[]).filter(d => !(d.c===g.c && d.mes===mes && (d.anio||2026)===anio));
+  state.puntuales = state.puntuales.filter(p => !(p.c===(g.c+' (derivado de fijo)') && p.mes===mes && (p.anio||2026)===anio));
+  persist(); renderAll();
+}
+
+function renderGastos(){
+  renderGastosMonthSelect();
+  document.getElementById('gastosTotal').textContent = fmt(essentialsTotalForMonth(selectedGastosMonth, currentYear)) + ` / ${MESES[selectedGastosMonth].slice(0,3)}`;
+  const wrap = document.getElementById('gastosLista');
+  wrap.innerHTML = '';
+  if(state.gastos.length===0){
+    wrap.innerHTML = '<div class="empty">Sin gastos fijos todavía. Añade alquiler, suscripciones, seguros…</div>';
+  }
+  state.gastos.forEach((g,idx)=>{
+    const derivado = gastoDerivadoEsteMes(g.c, selectedGastosMonth, currentYear);
+    const row = document.createElement('div');
+    row.className='row';
+    row.style.flexDirection='column'; row.style.alignItems='stretch'; row.style.gap='6px';
+    if(derivado) row.style.opacity='.55';
+    row.innerHTML = `
+      <div class="grid3">
+        <div class="field"><label>Concepto</label><input type="text" value="${g.c}" placeholder="Ej. Netflix, seguro…" data-idx="${idx}" data-field="c" class="gInput" ${derivado?'disabled':''}></div>
+        <div class="field"><label>Frecuencia</label>
+          <select data-idx="${idx}" data-field="f" class="gInput" ${derivado?'disabled':''}>
+            ${FREQS.map(fr=>`<option value="${fr}" ${fr===g.f?'selected':''}>${fr}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Importe</label><input type="number" step="0.01" value="${g.v}" data-idx="${idx}" data-field="v" class="gInput" ${derivado?'disabled':''}></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <span class="sub">${derivado?`Movido a variable en ${MESES[selectedGastosMonth]}`:`≈ ${fmt(monthlyEquiv(g))} equivalente/mes`}</span>
+        <span style="display:flex; gap:10px;">
+          ${derivado
+            ? `<button class="del-btn" data-idx="${idx}" onclick="deshacerDerivacion(${idx})" style="color:var(--blue);">Volver a fijo</button>`
+            : `<button class="del-btn" data-idx="${idx}" onclick="derivarGasto(${idx})" style="color:var(--blue);">Mover a variable este mes</button>`}
+          <button class="del-btn" data-idx="${idx}" onclick="delGasto(${idx})">Eliminar</button>
+        </span>
+      </div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('.gInput').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      const idx = e.target.dataset.idx, field = e.target.dataset.field;
+      state.gastos[idx][field] = field==='v' ? (parseFloat(e.target.value)||0) : e.target.value;
+      persist(); renderAll();
+    });
+  });
+  renderGastosSummary();
+}
+function addGasto(){
+  state.gastos.push({c:"", f:"Mensual", v:0});
+  persist(); renderAll();
+}
+function delGasto(idx){
+  state.gastos.splice(idx,1);
+  persist(); renderAll();
+}
+
+function renderPuntuales(){
+  const wrap = document.getElementById('puntualesLista');
+  wrap.innerHTML = '';
+  const entries = state.puntuales
+    .map((p, idx)=>({p, idx}))
+    .filter(e=>e.p.mes===selectedGastosMonth && (e.p.anio||2026)===currentYear);
+  if(entries.length===0){
+    wrap.innerHTML = `<div class="empty">Sin gastos puntuales en ${MESES[selectedGastosMonth]} de ${currentYear}. Añade vacaciones, cumpleaños, regalos…</div>`;
+  }
+  entries.forEach(({p, idx})=>{
+    const row = document.createElement('div');
+    row.className='row';
+    row.style.flexDirection='column'; row.style.alignItems='stretch'; row.style.gap='6px';
+    row.innerHTML = `
+      <div class="grid3b">
+        <div class="field"><label>Concepto</label><input type="text" value="${p.c}" placeholder="Ej. Vacaciones, regalo…" data-idx="${idx}" data-field="c" class="ptInput"></div>
+        <div class="field"><label>Mes</label>
+          <select data-idx="${idx}" data-field="mes" class="ptInput">
+            ${MESES.map((m,mi)=>`<option value="${mi}" ${mi===p.mes?'selected':''}>${m.slice(0,3)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Importe</label><input type="number" step="1" value="${p.v}" data-idx="${idx}" data-field="v" class="ptInput"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="del-btn" onclick="delPuntual(${idx})">Eliminar</button>
+      </div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('.ptInput').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      const idx = e.target.dataset.idx, field = e.target.dataset.field;
+      state.puntuales[idx][field] = field==='c' ? e.target.value : (field==='mes' ? parseInt(e.target.value) : (parseFloat(e.target.value)||0));
+      persist(); renderAll();
+    });
+  });
+  renderGastosSummary();
+}
+function addPuntual(){
+  state.puntuales.push({c:"", mes: selectedGastosMonth, v:0, anio: currentYear});
+  persist(); renderAll();
+}
+function delPuntual(idx){
+  state.puntuales.splice(idx,1);
+  persist(); renderAll();
+}
+
+function renderObjetivoNomina(){
+  const target = state.params.pctObjetivoNomina;
+  const ingArr = ingresosArr();
+  const filas = [];
+  let sumaPct = 0, cnt = 0;
+  ingArr.forEach((it,i)=>{
+    if(it.valor<=0) return;
+    const nominaTotal = it.valor + ingresosExtraForMonth(i);
+    const ahorroMes = Math.max(0, presupuestoForMonth(i).ahorroTotal - puntualesForMonth(i));
+    const pct = nominaTotal>0 ? (ahorroMes/nominaTotal)*100 : 0;
+    sumaPct += pct; cnt++;
+    filas.push({mes:MESES[i], pct, cumple: pct>=target});
+  });
+  const avgPct = cnt ? sumaPct/cnt : 0;
+  const wrap = document.getElementById('objetivoNominaResumen');
+  if(cnt===0){
+    wrap.innerHTML = '<div class="empty">Sin meses con nómina todavía para comparar.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <div class="row">
+      <span class="label" style="font-weight:700">Media real</span>
+      <span class="amt ${avgPct>=target?'ahorro':'gastos'}" style="font-size:16px">${avgPct.toFixed(1)}%</span>
+    </div>
+    ${filas.map(f=>`<div class="row"><span class="label">${f.mes}</span><span class="amt ${f.cumple?'ahorro':'gastos'}">${f.pct.toFixed(1)}% ${f.cumple?'✓':''}</span></div>`).join('')}
+  `;
+}
+
+function renderPresupuesto(){
+  document.getElementById('pVidaBase').value = state.params.vidaBase;
+  document.getElementById('pAhorroMin').value = state.params.ahorroMin;
+  document.getElementById('pLibreBase').value = state.params.libreBase;
+  document.getElementById('pPctAhorro').value = state.params.pctAhorro;
+  document.getElementById('pPctObjetivoNomina').value = state.params.pctObjetivoNomina;
+  renderObjetivoNomina();
+
+  const ms = document.getElementById('monthSelect');
+  ms.innerHTML = '';
+  MESES.forEach((m,idx)=>{
+    const chip = document.createElement('button');
+    chip.className = 'chip' + (idx===selectedMonth?' active':'');
+    chip.textContent = m.slice(0,3);
+    chip.onclick = ()=>{ selectedMonth = idx; renderPresupuesto(); };
+    ms.appendChild(chip);
+  });
+
+  const p = presupuestoForMonth(selectedMonth);
+  const puntualesMes = state.puntuales.filter(pt=>pt.mes===selectedMonth && (pt.anio||2026)===currentYear);
+  const det = document.getElementById('presupuestoDetalle');
+  det.innerHTML = `
+    <h2>${MESES[selectedMonth]} ${currentYear} <span class="tag">${p.ingreso>0?'con datos':'sin ingreso registrado'}</span></h2>
+    <div class="row"><span class="label">Ingreso neto</span><span class="amt ingresos">${fmt(p.ingreso)}</span></div>
+    <div class="row"><span class="label">Vida base<span class="sub">esenciales + colchón</span></span><span class="amt gastos">${fmt(p.vidaBase)}</span></div>
+    <div class="row"><span class="label">Ahorro mínimo</span><span class="amt ahorro">${fmt(p.ahorroMin)}</span></div>
+    <div class="row"><span class="label">Libre sin culpa (base)</span><span class="amt blue">${fmt(p.libreBase)}</span></div>
+    <div class="row"><span class="label">Excedente del mes</span><span class="amt">${fmt(p.excedente)}</span></div>
+    <div class="row"><span class="label">→ Ahorro extra</span><span class="amt ahorro">+${fmt(p.ahorroExtra)}</span></div>
+    <div class="row"><span class="label">→ Libre extra</span><span class="amt blue">+${fmt(p.libreExtra)}</span></div>
+    ${puntualesMes.length ? puntualesMes.map(pt=>`<div class="row"><span class="label">${pt.c}<span class="sub">gasto puntual</span></span><span class="amt gastos">-${fmt(pt.v)}</span></div>`).join('') : ''}
+    <div class="row" style="border-top:1px solid var(--divider); margin-top:4px; padding-top:12px;">
+      <span class="label" style="font-weight:700">Ahorro neto del mes</span><span class="amt ahorro" style="font-size:16px">${fmt(Math.max(0, p.ahorroTotal - puntualesMes.reduce((s,pt)=>s+pt.v,0)))}</span>
+    </div>
+  `;
+}
+
+function FONDO_GOAL_VAL(){ return state.params.fondoGoal || 7500; }
+// Cuánto tendrías que ahorrar cada mes, en €, para llegar a tu objetivo principal en la fecha marcada,
+// repartiendo linealmente lo que falta entre los meses que quedan desde hoy.
+function objetivoMensualEuros(){
+  const restante = Math.max(0, GOAL_AMOUNT_VAL() - state.ahorroActual);
+  const meses = Math.max(1, monthsBetween(new Date(), GOAL_DATE));
+  return restante / meses;
+}
+// Proyección: si mantienes el ritmo medio real de ahorro mensual, cuánto tendrás en la fecha objetivo.
+function proyeccionObjetivo(){
+  const mesesRestantes = Math.max(0, monthsBetween(new Date(), GOAL_DATE));
+  let suma=0, cnt=0;
+  ingresosArr().forEach((it,i)=>{
+    if(it.valor>0){
+      suma += Math.max(0, presupuestoForMonth(i).ahorroTotal - puntualesForMonth(i));
+      cnt++;
+    }
+  });
+  const ritmoMensual = cnt ? suma/cnt : 0;
+  const proyectado = state.ahorroActual + ritmoMensual*mesesRestantes;
+  return {proyectado, ritmoMensual, mesesRestantes};
+}
+
+function renderFondo(){
+  document.getElementById('ahorroActualInput').value = state.ahorroActual;
+  document.getElementById('goalAmountInput').value = GOAL_AMOUNT_VAL();
+  document.getElementById('fondoGoalInput').value = FONDO_GOAL_VAL();
+
+  // El total que cuenta es tu ahorro actual real — el mismo dato que en Resumen, sin duplicar ni inventar meses futuros.
+  const total = state.ahorroActual;
+  const pct = Math.min(100, (total/FONDO_GOAL_VAL())*100);
+
+  document.getElementById('fondoBig').textContent = fmt0(total);
+  document.getElementById('fondoMeta').querySelector('span').textContent = `de ${fmt0(FONDO_GOAL_VAL())} objetivo`;
+  document.getElementById('fondoBar').style.width = pct+'%';
+  document.getElementById('fondoPct').textContent = pct.toFixed(0)+'%';
+
+  const objetivoMes = objetivoMensualEuros();
+  const wrap = document.getElementById('fondoLista');
+  wrap.innerHTML = '';
+  MESES.forEach((m,idx)=>{
+    const tieneDatos = ingresosArr()[idx].valor > 0;
+    const row = document.createElement('div');
+    row.className='row';
+    if(tieneDatos){
+      const p = presupuestoForMonth(idx);
+      const puntualesMes = puntualesForMonth(idx);
+      const neto = Math.max(0, p.ahorroTotal - puntualesMes);
+      const cumple = neto >= objetivoMes;
+      row.innerHTML = `<span class="label">${m}${puntualesMes>0?`<span class="sub">-${fmt(puntualesMes)} puntual</span>`:''}<span class="sub">objetivo: ${fmt(objetivoMes)}</span></span>
+        <span class="amt ${cumple?'ahorro':'gastos'}">+${fmt(neto)} ${cumple?'✓':''}</span>`;
+    } else {
+      row.innerHTML = `<span class="label">${m}<span class="sub">sin ingreso registrado</span><span class="sub">objetivo: ${fmt(objetivoMes)}</span></span>
+        <span class="amt" style="color:var(--ink-soft)">—</span>`;
+    }
+    wrap.appendChild(row);
+  });
+
+  const backupTxt = document.getElementById('backupText');
+  if(backupTxt) backupTxt.value = JSON.stringify(state);
+}
+
+function renderAll(){
+  renderResumen();
+  renderIngresos();
+  renderGastos();
+  renderPuntuales();
+  renderPresupuesto();
+  renderFondo();
+}
+
+// ---------- Importar CSV (La Caixa / Revolut) ----------
+let importRows = [];   // raw parsed rows (array of objects, keyed by header)
+let importHeaders = [];
+let importTx = [];     // [{monthIdx, amount, desc}]
+
+const MESES_ABR = {ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,set:8,oct:9,nov:10,dic:11};
+
+function parseAmountEs(raw){
+  if(raw === null || raw === undefined) return NaN;
+  let s = String(raw).trim().replace(/[€\s]/g,'');
+  if(s === '') return NaN;
+  const hasComma = s.includes(','), hasDot = s.includes('.');
+  if(hasComma && hasDot){
+    // assume dot = thousands, comma = decimal (Spanish)
+    s = s.replace(/\./g,'').replace(',', '.');
+  } else if(hasComma){
+    s = s.replace(',', '.');
+  }
+  return parseFloat(s);
+}
+
+function parseDateToMonth(raw){
+  const d = parseFullDate(raw);
+  return d ? d.getMonth() : null;
+}
+
+function parseFullDate(raw){
+  if(!raw) return null;
+  const s = String(raw).trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); // ISO (Revolut)
+  if(m) return new Date(parseInt(m[1]), parseInt(m[2])-1, parseInt(m[3]));
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); // DD/MM/YYYY (La Caixa)
+  if(m) return new Date(parseInt(m[3].length===2?'20'+m[3]:m[3]), parseInt(m[2])-1, parseInt(m[1]));
+  m = s.match(/^(\d{1,2})\s+([a-zA-Zñ]{3,4})\.?\s+(\d{4})/i); // "1 ene 2026" (Revolut Savings)
+  if(m){
+    const mi = MESES_ABR[m[2].toLowerCase().slice(0,3)];
+    if(mi !== undefined) return new Date(parseInt(m[3]), mi, parseInt(m[1]));
+  }
+  const d = new Date(s);
+  if(!isNaN(d.getTime())) return d;
+  return null;
+}
+
+function guessColumn(headers, patterns){
+  for(const h of headers){
+    const hl = h.toLowerCase();
+    if(patterns.some(p=>p.test(hl))) return h;
+  }
+  return headers[0] || '';
+}
+
+function detectBank(headers){
+  const hl = headers.map(h=>h.toLowerCase());
+  if(hl.some(h=>h.includes('started date')) || hl.some(h=>h==='product') || (hl.includes('state') && hl.includes('currency'))){
+    return 'Revolut';
+  }
+  return 'La Caixa';
+}
+
+// Extractos de cuentas de ahorro/vault (ej. Revolut Savings) separan entradas y salidas en dos columnas,
+// en vez de una única columna de importe con signo.
+function detectSplitAmountColumns(headers){
+  const inCol = headers.find(h=>/dinero entrante|money in|credit/i.test(h));
+  const outCol = headers.find(h=>/dinero saliente|money out|debit/i.test(h));
+  return (inCol && outCol) ? {inCol, outCol} : null;
+}
+// Detecta si el CSV es de una cuenta remunerada/ahorro (traspasos internos, no gasto/ingreso real)
+function isSavingsStatement(headers){
+  return !!detectSplitAmountColumns(headers) || headers.some(h=>/^tae$/i.test(h) || /^tin$/i.test(h));
+}
+
+// ---------- Cargar nómina en PDF ----------
+if(typeof pdfjsLib !== 'undefined'){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js';
+}
+const MESES_ABR_NOMINA = {'01':0,'02':1,'03':2,'04':3,'05':4,'06':5,'07':6,'08':7,'09':8,'10':9,'11':10,'12':11};
+function detectarMesDeNombre(filename){
+  // Patrón típico: ReciboNomina_17917_2026_02_25_NO.pdf → año 2026, mes 02
+  const m = filename.match(/(\d{4})[_-](\d{2})[_-]\d{2}/);
+  if(m){
+    const mi = MESES_ABR_NOMINA[m[2]];
+    if(mi !== undefined) return {year: parseInt(m[1]), month: mi};
+  }
+  return null;
+}
+// En las nóminas de Cofares, justo antes de la fecha de emisión ("25 de Junio de 2026") aparecen
+// dos totales seguidos: Líquido a Percibir y, justo después, Total Devengos (bruto con especie).
+// El penúltimo importe antes de esa fecha es siempre el Líquido a Percibir real.
+function extraerLiquido(text){
+  const dateRegex = /\d{1,2}\s+de\s+[a-zA-Zñáéíóú]+\s+de\s+\d{4}/i;
+  const m = dateRegex.exec(text);
+  if(!m) return null;
+  const before = text.slice(0, m.index);
+  const nums = (before.match(/\d{1,3}(?:\.\d{3})*,\d{2}/g) || []).map(parseAmountEs);
+  if(nums.length < 2) return null;
+  const liquido = nums[nums.length-2], devengos = nums[nums.length-1];
+  if(isNaN(liquido) || liquido < 100 || liquido > 20000) return null;
+  return {liquido, devengos};
+}
+
+// "Desc Mens T. Rest PCF" es lo que se desvía cada mes a la tarjeta Compensa (restaurante) —
+// gasto real que no se cobra a final de mes.
+function extraerCompensa(text){
+  const m = /T\.?\s*Rest\s*PCF\D{0,15}?(\d{1,3}(?:\.\d{3})*,\d{2})/i.exec(text);
+  if(!m) return null;
+  const val = parseAmountEs(m[1]);
+  return isNaN(val) ? null : val;
+}
+
+document.getElementById('nominaInput').addEventListener('change', function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const status = document.getElementById('nominaStatus');
+  status.textContent = 'Leyendo PDF…';
+  document.getElementById('nominaCard').style.display = 'none';
+
+  if(typeof pdfjsLib === 'undefined'){
+    status.textContent = 'No se ha podido cargar el lector de PDF (sin conexión al CDN). Prueba con conexión a internet.';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(){
+    const typedarray = new Uint8Array(this.result);
+    pdfjsLib.getDocument(typedarray).promise.then(function(pdf){
+      let fullText = '';
+      let pagesLeft = pdf.numPages;
+      const getPageText = (n) => pdf.getPage(n).then(page => page.getTextContent()).then(tc => tc.items.map(it=>it.str).join(' '));
+      const pagePromises = [];
+      for(let i=1;i<=pdf.numPages;i++) pagePromises.push(getPageText(i));
+      Promise.all(pagePromises).then(texts=>{
+        fullText = texts.join(' ');
+        const liquido = extraerLiquido(fullText);
+        const compensa = extraerCompensa(fullText);
+        const detectado = detectarMesDeNombre(file.name);
+
+        document.getElementById('nominaCard').style.display = 'block';
+        let statusTxt = detectado
+          ? `PDF leído · mes detectado: ${MESES[detectado.month]} ${detectado.year}.`
+          : 'PDF leído. No se ha podido adivinar el mes por el nombre del archivo — selecciónalo tú.';
+        if(detectado) document.getElementById('nominaMes').value = detectado.month;
+
+        if(liquido){
+          document.getElementById('nominaImporte').value = liquido.liquido;
+          statusTxt += ` Líquido a Percibir detectado: ${fmt(liquido.liquido)}.`;
+        } else {
+          statusTxt += ' No he podido identificar el Líquido a Percibir automáticamente — escríbelo a mano.';
+        }
+        if(compensa){
+          statusTxt += ` Compensa (restaurante) detectado: ${fmt(compensa)} — se añadirá como gasto al aplicar.`;
+        }
+        document.getElementById('nominaCard').dataset.compensa = compensa || '';
+        status.textContent = statusTxt;
+      });
+    }).catch(function(err){
+      status.textContent = 'No se ha podido leer este PDF: ' + err.message;
+    });
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+document.getElementById('btnAplicarNomina').addEventListener('click', ()=>{
+  const idx = parseInt(document.getElementById('nominaMes').value);
+  const val = parseFloat(document.getElementById('nominaImporte').value);
+  const status = document.getElementById('nominaStatus');
+  if(isNaN(val) || val<=0){ status.textContent = 'Elige o escribe un importe válido antes de aplicar.'; return; }
+  ingresosArr()[idx].valor = Math.round(val*100)/100;
+
+  const compensaRaw = document.getElementById('nominaCard').dataset.compensa;
+  let compensaTxt = '';
+  if(compensaRaw){
+    const compensaVal = parseFloat(compensaRaw);
+    const key = 'Compensa::'+currentYear+'::'+idx;
+    state.puntuales = state.puntuales.filter(p => p.key !== key);
+    state.puntuales.push({c:'Compensa (restaurante)', key:key, anio:currentYear, mes:idx, v: Math.round(compensaVal*100)/100});
+    compensaTxt = ` y ${fmt(compensaVal)} de gasto Compensa`;
+  }
+
+  persist(); renderAll();
+  status.textContent = `✓ Aplicado: ${fmt(val)} de ingreso${compensaTxt} en ${MESES[idx]} ${currentYear}.`;
+});
+
+document.getElementById('csvInput').addEventListener('change', function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  document.getElementById('importStatus').textContent = 'Leyendo archivo…';
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    dynamicTyping: false,
+    complete: function(results){
+      importRows = results.data;
+      importHeaders = results.meta.fields || [];
+      if(importRows.length === 0 || importHeaders.length === 0){
+        document.getElementById('importStatus').textContent = 'No se han podido leer filas. Comprueba el formato del CSV.';
+        return;
+      }
+      if(isSavingsStatement(importHeaders)){
+        document.getElementById('bankSelect').value = 'Otro';
+        document.getElementById('mappingCard').style.display = 'none';
+        document.getElementById('summaryCard').style.display = 'none';
+        processSavingsStatement();
+      } else {
+        document.getElementById('savingsCard').style.display = 'none';
+        const guessedBank = detectBank(importHeaders);
+        document.getElementById('bankSelect').value = guessedBank;
+        setupMapping();
+      }
+    },
+    error: function(err){
+      document.getElementById('importStatus').textContent = 'Error al leer el archivo: ' + err.message;
+    }
+  });
+});
+
+// ---------- Extracto de cuenta de ahorro/remunerada (traspasos internos, no gasto real) ----------
+function processSavingsStatement(){
+  const fCol = guessColumn(importHeaders, [/fecha/]);
+  const dCol = guessColumn(importHeaders, [/descripci/, /concepto/]);
+  const saldoCol = guessColumn(importHeaders, [/saldo/, /balance/]);
+  const split = detectSplitAmountColumns(importHeaders);
+
+  let latest = null, latestSaldo = null, interesTotal = 0;
+  importRows.forEach(r=>{
+    const d = parseFullDate(r[fCol]);
+    if(!d) return;
+    if(!latest || d > latest){ latest = d; latestSaldo = parseAmountEs(r[saldoCol]); }
+    const desc = (r[dCol]||'').toString();
+    if(split && /inter[eé]s/i.test(desc)){
+      interesTotal += (parseAmountEs(r[split.inCol]) || 0);
+    }
+  });
+
+  const card = document.getElementById('savingsCard');
+  card.style.display = 'block';
+  document.getElementById('importStatus').textContent =
+    `Detectado extracto de cuenta de ahorro/remunerada (${importRows.length} movimientos). Los traspasos internos no se cuentan como gasto ni ingreso.`;
+
+  if(latestSaldo !== null && !isNaN(latestSaldo)){
+    const fechaTxt = latest.toLocaleDateString('es-ES', {day:'numeric', month:'long', year:'numeric'});
+    document.getElementById('savingsBalance').textContent = fmt0(latestSaldo);
+    document.getElementById('savingsBalanceMeta').textContent = `Saldo a ${fechaTxt}`;
+    document.getElementById('savingsInteres').textContent = `Interés ganado en el periodo: ${fmt(interesTotal)}`;
+    document.getElementById('btnUsarAhorro').onclick = function(){
+      state.ahorroActual = Math.round(latestSaldo*100)/100;
+      persist(); renderAll();
+      const btn = document.getElementById('btnUsarAhorro');
+      btn.textContent = '✓ Ahorro actual actualizado';
+      setTimeout(()=>{ btn.textContent = 'Usar como ahorro actual'; }, 2000);
+    };
+  } else {
+    document.getElementById('savingsBalance').textContent = '—';
+    document.getElementById('savingsBalanceMeta').textContent = 'No se ha podido detectar el saldo final.';
+  }
+}
+
+function setupMapping(){
+  const fSel = document.getElementById('mapFecha');
+  const cSel = document.getElementById('mapConcepto');
+  const iSel = document.getElementById('mapImporte');
+  [fSel,cSel,iSel].forEach(sel=>{
+    sel.innerHTML = importHeaders.map(h=>`<option value="${h}">${h}</option>`).join('');
+  });
+  fSel.value = guessColumn(importHeaders, [/fecha/, /^date/, /started date/, /completed date/]);
+  cSel.value = guessColumn(importHeaders, [/concepto/, /descripci/, /description/, /detalle/]);
+  iSel.value = guessColumn(importHeaders, [/importe/, /^amount/, /cantidad/]);
+  document.getElementById('mappingCard').style.display = 'block';
+  document.getElementById('summaryCard').style.display = 'block';
+  [fSel,cSel,iSel].forEach(sel=>sel.addEventListener('change', processImport));
+  document.getElementById('bankSelect').addEventListener('change', processImport);
+  processImport();
+}
+
+function upsertImportedGastos(key, label, byMonth){
+  // se filtra por 'key' (banco) Y por año — así un import de otro banco, o de otro año,
+  // nunca puede borrar lo ya importado.
+  const monthsPresent = byMonth.map((m,idx)=>({m,idx})).filter(x=>x.m.count>0).map(x=>x.idx);
+  state.puntuales = state.puntuales.filter(p => !(p.key===key && (p.anio||2026)===currentYear && monthsPresent.includes(p.mes)));
+  let mesesAñadidos=0, totalAñadido=0;
+  byMonth.forEach((m,idx)=>{
+    if(m.gastos>0){
+      state.puntuales.push({c:label, key:key, anio:currentYear, mes:idx, v: Math.round(m.gastos*100)/100});
+      mesesAñadidos++; totalAñadido += m.gastos;
+    }
+  });
+  persist();
+  return {mesesAñadidos, totalAñadido};
+}
+
+function upsertImportedIngresos(key, label, byMonth){
+  if(!state.ingresosExtra) state.ingresosExtra = [];
+  const monthsPresent = byMonth.map((m,idx)=>({m,idx})).filter(x=>x.m.count>0).map(x=>x.idx);
+  state.ingresosExtra = state.ingresosExtra.filter(p => !(p.key===key && (p.anio||2026)===currentYear && monthsPresent.includes(p.mes)));
+  let mesesAñadidos=0, totalAñadido=0;
+  byMonth.forEach((m,idx)=>{
+    if(m.ingresos>0){
+      state.ingresosExtra.push({c:label, key:key, anio:currentYear, mes:idx, v: Math.round(m.ingresos*100)/100});
+      mesesAñadidos++; totalAñadido += m.ingresos;
+    }
+  });
+  persist();
+  return {mesesAñadidos, totalAñadido};
+}
+
+function processImport(){
+  const fCol = document.getElementById('mapFecha').value;
+  const cCol = document.getElementById('mapConcepto').value;
+  const iCol = document.getElementById('mapImporte').value;
+  const bank = document.getElementById('bankSelect').value;
+  // clave de deduplicado = solo el banco (no el nombre de archivo) — así volver a subir un CSV del
+  // mismo banco, aunque cambie el nombre del fichero (ej. con la fecha), sustituye lo anterior en vez
+  // de sumarse a ello y duplicar el gasto o el ingreso.
+  const importKey = bank;
+  const label = `Importado (${bank})`;
+
+  // Detecta traspasos con tu otra cuenta (La Caixa <-> Revolut) para no contarlos como gasto/ingreso real
+  const otherBankPattern = bank==='La Caixa' ? /revolut|javier\s*al[ií]a?/i : (bank==='Revolut' ? /la\s*caixa|caixabank/i : null);
+  // El ingreso de la nómina bancaria ya lo tienes metido a mano (desde el recibo de nómina) —
+  // si también lo contamos aquí, se duplica.
+  const nominaPattern = /n[oó]mina/i;
+
+  importTx = importRows.map(r=>{
+    const monthIdx = parseDateToMonth(r[fCol]);
+    const amount = parseAmountEs(r[iCol]);
+    const desc = (r[cCol]||'').toString();
+    const esTraspaso = otherBankPattern ? otherBankPattern.test(desc) : false;
+    const esNomina = nominaPattern.test(desc);
+    return {monthIdx, amount, desc, esTraspaso, esNomina};
+  }).filter(t=>t.monthIdx!==null && !isNaN(t.amount));
+
+  // preview table (first 6 rows)
+  const prev = document.getElementById('previewTable');
+  prev.innerHTML = importTx.slice(0,6).map(t=>`
+    <div class="row">
+      <span class="label">${MESES[t.monthIdx].slice(0,3)} · ${t.desc.slice(0,26)}${t.esTraspaso?' <span class="tag">traspaso</span>':(t.esNomina?' <span class="tag">nómina</span>':'')}</span>
+      <span class="amt ${t.amount>=0?'ingresos':'gastos'}">${fmt(t.amount)}</span>
+    </div>`).join('') || '<div class="empty">Sin filas válidas con este mapeo.</div>';
+
+  // monthly aggregation — traspasos entre tus cuentas y el ingreso de nómina bancaria no cuentan aquí
+  const byMonth = MESES.map(()=>({ingresos:0, gastos:0, count:0}));
+  let traspasoAhorro = 0, traspasoInterno = 0, nominaExcluida = 0;
+  importTx.forEach(t=>{
+    if(t.esNomina && t.amount>0){ nominaExcluida += t.amount; return; }
+    if(t.esTraspaso){
+      if(bank==='La Caixa' && t.amount<0) traspasoAhorro += Math.abs(t.amount); // Caixa → Revolut = ahorro
+      else traspasoInterno += Math.abs(t.amount); // Revolut → Caixa u otros = traspaso interno
+      return; // no se cuenta como gasto ni ingreso
+    }
+    if(t.amount>=0) byMonth[t.monthIdx].ingresos += t.amount;
+    else byMonth[t.monthIdx].gastos += Math.abs(t.amount);
+    byMonth[t.monthIdx].count++;
+  });
+
+  // gastos e ingresos se aplican solos, en cuanto se procesa el archivo — los ingresos van a una
+  // categoría aparte ("Ingresos extra") y nunca sustituyen tu nómina introducida a mano.
+  const resultGastos = upsertImportedGastos(importKey, label, byMonth);
+  const resultIngresos = upsertImportedIngresos(importKey, label, byMonth);
+  let statusTxt = `${importTx.length} movimientos de ${bank} leídos · ${resultGastos.mesesAñadidos} meses de gastos (${fmt(resultGastos.totalAñadido)}) y ${resultIngresos.mesesAñadidos} meses de ingresos extra (${fmt(resultIngresos.totalAñadido)}) añadidos automáticamente.`;
+  if(traspasoAhorro>0) statusTxt += ` · ${fmt(traspasoAhorro)} traspasados a Revolut (ahorro, no gasto).`;
+  if(traspasoInterno>0) statusTxt += ` · ${fmt(traspasoInterno)} de traspasos internos excluidos.`;
+  if(nominaExcluida>0) statusTxt += ` · ${fmt(nominaExcluida)} de nómina bancaria excluidos (ya la tienes metida a mano).`;
+  document.getElementById('importStatus').textContent = statusTxt;
+  document.getElementById('summaryBankTag').textContent = `Gastos e ingresos de ${bank} añadidos solos`;
+
+  const sum = document.getElementById('importSummary');
+  sum.innerHTML = '';
+  byMonth.forEach((m,idx)=>{
+    if(m.count===0) return;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.flexDirection='column'; row.style.alignItems='stretch'; row.style.gap='6px';
+    row.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="label">${MESES[idx]}<span class="sub">${m.count} movimientos</span></span>
+        <span style="text-align:right;">
+          <span class="amt ingresos">+${fmt(m.ingresos)}</span> ${m.ingresos>0?'<span class="tag" style="color:var(--ahorro)">✓ auto</span>':''}<br>
+          <span class="amt gastos">-${fmt(m.gastos)}</span> ${m.gastos>0?'<span class="tag" style="color:var(--ahorro)">✓ auto</span>':''}
+        </span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        ${m.ingresos>0?`<button class="add-btn quitarIngresoBtn" style="margin-top:0; color:var(--danger);" data-idx="${idx}" data-key="${importKey}" data-label="${label}">Quitar ingreso auto</button>`:''}
+        ${m.gastos>0?`<button class="add-btn quitarBtn" style="margin-top:0; color:var(--danger);" data-idx="${idx}" data-key="${importKey}" data-label="${label}">Quitar gasto auto</button>`:''}
+      </div>`;
+    sum.appendChild(row);
+  });
+  if(sum.innerHTML === '') sum.innerHTML = '<div class="empty">No hay movimientos agrupables con este mapeo de columnas.</div>';
+
+  sum.querySelectorAll('.quitarIngresoBtn').forEach(btn=>{
+    btn.addEventListener('click', function(){
+      const idx = parseInt(btn.dataset.idx), key = btn.dataset.key;
+      state.ingresosExtra = state.ingresosExtra.filter(p => !(p.mes===idx && (p.anio||2026)===currentYear && p.key===key));
+      persist(); renderAll();
+    });
+  });
+  sum.querySelectorAll('.quitarBtn').forEach(btn=>{
+    btn.addEventListener('click', function(){
+      const idx = parseInt(btn.dataset.idx), key = btn.dataset.key, lbl = btn.dataset.label;
+      // compatible con gastos importados con la versión anterior (sin 'key', solo etiqueta de banco)
+      state.puntuales = state.puntuales.filter(p => !(p.mes===idx && (p.anio||2026)===currentYear && (p.key===key || (!p.key && p.c===lbl))));
+      persist(); renderAll();
+    });
+  });
+
+  renderAll();
+}
+
+// Param inputs
+['pVidaBase','pAhorroMin','pLibreBase','pPctAhorro','pPctObjetivoNomina'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', e=>{
+    const map = {pVidaBase:'vidaBase', pAhorroMin:'ahorroMin', pLibreBase:'libreBase', pPctAhorro:'pctAhorro', pPctObjetivoNomina:'pctObjetivoNomina'};
+    state.params[map[id]] = parseFloat(e.target.value)||0;
+    persist(); renderAll();
+  });
+});
+document.getElementById('ahorroActualInput').addEventListener('change', e=>{
+  state.ahorroActual = parseFloat(e.target.value)||0;
+  persist(); renderAll();
+});
+document.getElementById('goalAmountInput').addEventListener('change', e=>{
+  state.params.goalAmount = parseFloat(e.target.value)||25000;
+  persist(); renderAll();
+});
+document.getElementById('btnEditarFondoGoal').addEventListener('click', ()=>{
+  const row = document.getElementById('fondoGoalEditRow');
+  row.style.display = row.style.display==='none' ? 'block' : 'none';
+});
+document.getElementById('btnGuardarFondoGoal').addEventListener('click', ()=>{
+  state.params.fondoGoal = parseFloat(document.getElementById('fondoGoalInput').value)||7500;
+  document.getElementById('fondoGoalEditRow').style.display = 'none';
+  persist(); renderAll();
+});
+
+document.getElementById('btnSeleccionarBackup').addEventListener('click', ()=>{
+  const ta = document.getElementById('backupText');
+  ta.focus(); ta.select();
+});
+document.getElementById('btnRestaurar').addEventListener('click', ()=>{
+  const raw = document.getElementById('restoreText').value.trim();
+  const status = document.getElementById('restoreStatus');
+  if(!raw){ status.textContent = 'Pega primero el texto de una copia guardada.'; return; }
+  try{
+    const parsed = JSON.parse(raw);
+    if(!parsed.ingresos || !parsed.gastos || !parsed.params){
+      status.textContent = 'Ese texto no tiene el formato esperado.';
+      return;
+    }
+    state = parsed;
+    if(!state.puntuales) state.puntuales = [];
+    if(!state.ingresosExtra) state.ingresosExtra = [];
+    if(typeof state.ahorroActual !== 'number') state.ahorroActual = 0;
+    persist(); renderAll();
+    status.textContent = '✓ Restaurado correctamente.';
+    document.getElementById('restoreText').value = '';
+  }catch(e){
+    status.textContent = 'No se ha podido leer ese texto como copia de seguridad válida.';
+  }
+});
+
+document.getElementById('btnVaciarBanco').addEventListener('click', ()=>{
+  const bank = document.getElementById('bankSelect').value;
+  const label = `Importado (${bank})`;
+  const beforeG = state.puntuales.length;
+  const beforeI = (state.ingresosExtra||[]).length;
+  state.puntuales = state.puntuales.filter(p => !(
+    (p.anio||2026)===currentYear &&
+    (p.key===bank || p.c===label) // cubre lo nuevo (key=banco) y cualquier resto del sistema anterior
+  ));
+  if(!state.ingresosExtra) state.ingresosExtra = [];
+  state.ingresosExtra = state.ingresosExtra.filter(p => !(
+    (p.anio||2026)===currentYear && p.key===bank
+  ));
+  const removed = (beforeG - state.puntuales.length) + (beforeI - state.ingresosExtra.length);
+  persist(); renderAll();
+  const status = document.getElementById('importStatus');
+  status.textContent = removed>0
+    ? `Vaciados ${removed} meses (gastos + ingresos) de "${label}" en ${currentYear}. Vuelve a subir el CSV para recalcular limpio.`
+    : `No había nada importado de "${label}" en ${currentYear}.`;
+});
+
+// Tabs
+document.querySelectorAll('nav.tabbar button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav.tabbar button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+load();
+</script>
+</body>
+</html>
